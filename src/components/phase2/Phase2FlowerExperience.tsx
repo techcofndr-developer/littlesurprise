@@ -4,10 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { HybridSequenceCanvas } from "@/hybrid/HybridSequenceCanvas";
-import {
-  OPENING_HERO_ASSET,
-  PHASE2_FLOWER_SEQUENCE_ASSET,
-} from "@/hybrid/assetRegistry";
+import { PHASE2_FLOWER_SEQUENCE_ASSET } from "@/hybrid/assetRegistry";
+import { ScrollYarnStrand } from "./ScrollYarnStrand";
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -18,17 +16,48 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+function bandOpacity(p: number, start: number, inEnd: number, outStart: number, end: number): number {
+  if (p < start || p > end) return 0;
+  if (p < inEnd) return smoothstep(start, inEnd, p);
+  if (p > outStart) return 1 - smoothstep(outStart, end, p);
+  return 1;
+}
+
 export const Phase2FlowerExperience: React.FC = () => {
   const scrollTrackRef = useRef<HTMLDivElement>(null);
+  const openingGroupRef = useRef<HTMLDivElement>(null);
   const targetProgressRef = useRef(0);
   const smoothProgressRef = useRef(0);
   const [progress, setProgress] = useState(0);
-  const [sequenceAvailable, setSequenceAvailable] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener("change", onChange);
+
+    // Subtle opening entrance animation only on elements when motion is allowed
+    if (!mq.matches && openingGroupRef.current) {
+      gsap.fromTo(
+        openingGroupRef.current.children,
+        { y: 10, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.9,
+          stagger: 0.1,
+          ease: "power2.out",
+          clearProps: "transform,opacity",
+        }
+      );
+    }
+
     gsap.registerPlugin(ScrollTrigger);
     const track = scrollTrackRef.current;
-    if (!track) return;
+    if (!track) {
+      return () => mq.removeEventListener("change", onChange);
+    }
 
     const trigger = ScrollTrigger.create({
       trigger: track,
@@ -40,7 +69,7 @@ export const Phase2FlowerExperience: React.FC = () => {
       },
     });
 
-    // Smooth damped RAF interpolation to eliminate mouse-wheel notch snapping
+    // Smooth damped RAF interpolation (instantaneous when reduced-motion is preferred)
     let rafId = 0;
     let lastTime = performance.now();
     const tick = (now: number) => {
@@ -49,8 +78,9 @@ export const Phase2FlowerExperience: React.FC = () => {
 
       const target = targetProgressRef.current;
       const current = smoothProgressRef.current;
-      const alpha = 1 - Math.exp(-12 * dt);
-      const next = current + (target - current) * alpha;
+      const next = mq.matches
+        ? target
+        : current + (target - current) * (1 - Math.exp(-13 * dt));
 
       if (Math.abs(next - current) > 0.00025) {
         smoothProgressRef.current = next;
@@ -65,143 +95,192 @@ export const Phase2FlowerExperience: React.FC = () => {
     rafId = requestAnimationFrame(tick);
 
     return () => {
+      mq.removeEventListener("change", onChange);
       cancelAnimationFrame(rafId);
       trigger.kill();
     };
   }, []);
 
-  // 0-10%: Opening screen preserved + subtle parallax
-  const heroParallax = smoothstep(0.0, 0.24, progress);
-  // 12-26%: Opening text exits smoothly
-  const textExit = smoothstep(0.12, 0.25, progress);
-  // 12-27%: Right-60% hero stage glides centered & pushes in toward yarn ball
-  const macroExpand = smoothstep(0.12, 0.27, progress);
-  // 22-29.5%: Sequential sunlit mist rack-focus transition (prevents double-hook ghosting)
-  const layer1Opacity = sequenceAvailable ? 1 - smoothstep(0.22, 0.262, progress) : 1;
-  const seqFade = sequenceAvailable ? smoothstep(0.248, 0.298, progress) : 0;
-  const bridgePeak = sequenceAvailable
-    ? Math.sin(clamp01((progress - 0.22) / 0.08) * Math.PI)
-    : 0;
-  const rackBlurPx = bridgePeak * 4.5;
+  const handleSkipToMessage = () => {
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    window.scrollTo({
+      top: Math.round(maxScroll * 0.96),
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  };
 
-  // Macro push-in & pan on hero photo toward yarn ball center as it softens into light
-  const heroZoom = 1 + macroExpand * 0.38;
-  const heroPanX = -macroExpand * 0.055;
-  const heroPanY = -macroExpand * 0.075;
+  // Phase 1: Minimalist Opening Typography (exits smoothly 6% -> 18%)
+  const openingExit = smoothstep(0.06, 0.18, progress);
+  const openingOpacity = 1 - openingExit;
 
-  // Sequence runs smoothly across 27% -> 92% so 0-27% bridges cleanly & 92-100% lingers on completed bloom
-  const sequenceProgress = clamp01((progress - 0.27) / 0.65);
-  // Subtle pull-back at bloom completion (86% -> 100%)
-  const seqZoom = 1.03 - smoothstep(0.86, 0.99, progress) * 0.05;
+  // Phase 2: Emerging Yarn Strand from below viewport (7% -> 24%, dissolves cleanly 24% -> 29%)
+  const strandDraw = smoothstep(0.07, 0.24, progress);
+  const strandOpacity = 1 - smoothstep(0.24, 0.285, progress);
+  const transitionPhraseOpacity = bandOpacity(progress, 0.115, 0.16, 0.215, 0.255);
 
-  // Final completion reveal (88% -> 100%)
+  // Phase 3: Crochet Construction Sequence (fades in smoothly 24.5% -> 31%, constructs 28% -> 88%)
+  const sequenceOpacity = smoothstep(0.245, 0.31, progress);
+  const sequenceProgress = clamp01((progress - 0.28) / 0.6);
+  const sequenceZoom = 1.02 - smoothstep(0.85, 0.99, progress) * 0.04;
+
+  // Completion Message Reveal (88% -> 100%)
   const completionReveal = smoothstep(0.88, 0.96, progress);
 
   return (
-    <div ref={scrollTrackRef} className="relative h-[460vh] w-full linen-backdrop">
-      <section className="fixed inset-0 z-0 flex h-screen w-full items-center overflow-hidden linen-backdrop">
-        {/* Layer 1: Approved Opening Composition (0% -> 26.2%) */}
-        <div
-          style={{
-            opacity: layer1Opacity,
-            filter: rackBlurPx > 0.1 ? `blur(${rackBlurPx.toFixed(2)}px)` : undefined,
-          }}
-          className="relative mx-auto flex h-full w-full max-w-[1380px] flex-col justify-center gap-8 px-6 py-10 sm:px-10 sm:py-12 lg:flex-row lg:items-center lg:gap-8 lg:px-16 lg:py-0 xl:px-24"
-        >
-          {/* Left 40% (Desktop) / Top Editorial Block (Mobile) */}
+    <div ref={scrollTrackRef} className="relative h-[340vh] w-full linen-backdrop">
+      <section className="fixed inset-0 z-0 flex h-[100dvh] w-full items-center justify-center overflow-hidden linen-backdrop">
+        {/* 1. Minimalist Love-Letter Opening (0% -> 18%) — ZERO crochet or photos visible */}
+        {openingOpacity > 0.005 && (
           <div
             style={{
-              opacity: 1 - textExit,
-              transform: `translate3d(0, ${-textExit * 26}px, 0)`,
+              opacity: openingOpacity,
+              transform: reducedMotion
+                ? undefined
+                : `translate3d(0, ${-openingExit * 28}px, 0)`,
             }}
-            aria-hidden={textExit > 0.95}
-            className={`z-10 flex w-full flex-col justify-center lg:w-[40%] lg:pr-6 ${
-              textExit > 0.95 ? "pointer-events-none" : ""
-            }`}
+            aria-hidden={openingOpacity < 0.05}
+            className="relative z-20 flex h-full w-full max-w-2xl flex-col items-center justify-between px-6 py-12 text-center sm:py-16"
           >
-            <p className="font-sans text-[11px] font-medium uppercase tracking-[0.26em] text-[#7A4D5F] sm:text-xs">
-              A LITTLE SOMETHING FOR YOU
-            </p>
+            <div aria-hidden="true" className="h-4" />
 
-            <h1 className="mt-4 font-serif text-[2.95rem] font-normal leading-[1.03] tracking-[-0.02em] text-[#361B28] sm:text-[3.85rem] lg:mt-6 lg:text-[4.45rem] xl:text-[4.95rem]">
-              Hey, my love.
-            </h1>
+            <div ref={openingGroupRef} className="flex flex-col items-center">
+              <p className="font-sans text-[11px] font-medium uppercase tracking-[0.28em] text-[#7A4D5F] sm:text-xs">
+                FOR YOU, ALWAYS
+              </p>
 
-            <div className="mt-4 max-w-[32ch] space-y-1.5 font-sans text-[15.5px] font-normal leading-[1.68] text-[#52303F] sm:text-[17px] lg:mt-7">
-              <p>I started making something for you.</p>
-              <p>But you&apos;ll have to help me finish it.</p>
+              <h1
+                style={{ fontSize: "clamp(2.65rem, 6.2vw, 4.85rem)" }}
+                className="mt-5 font-serif font-normal leading-[1.03] tracking-[-0.02em] text-[#361B28]"
+              >
+                Hey, my love.
+              </h1>
+
+              <div
+                style={{ fontSize: "clamp(1rem, 1.45vw, 1.15rem)" }}
+                className="mt-6 max-w-[34ch] space-y-1.5 font-sans font-normal leading-[1.7] text-[#52303F]"
+              >
+                <p>I know today might not be the easiest.</p>
+                <p>So I made you a little something.</p>
+              </div>
+
+              <p
+                style={{ fontSize: "clamp(1rem, 1.35vw, 1.18rem)" }}
+                className="mt-5 font-serif italic text-[#7A4D5F]"
+              >
+                Something you won&apos;t see coming.
+              </p>
             </div>
 
-            <div className="mt-7 flex items-center gap-3.5 lg:mt-14">
+            {/* Minimal downward scroll cue */}
+            <div className="flex flex-col items-center gap-3 pb-2">
+              <span className="font-sans text-xs font-normal tracking-[0.05em] text-[#6D4153]">
+                Scroll whenever you&apos;re ready.
+              </span>
               <span
                 aria-hidden="true"
-                className="relative flex h-8 w-px items-start justify-center bg-[#C9A0AE]/55"
+                className="flex flex-col items-center"
               >
-                <span className="scroll-hairline h-5 w-px bg-[#6D4153]" />
-              </span>
-              <span className="font-sans text-xs font-normal tracking-[0.04em] text-[#6D4153]">
-                Scroll slowly. There&apos;s no rush.
+                <span
+                  className={`h-7 w-px bg-[#7A4D5F]/60 ${
+                    reducedMotion ? "" : "scroll-hairline"
+                  }`}
+                />
+                <svg
+                  width="10"
+                  height="6"
+                  viewBox="0 0 10 6"
+                  fill="none"
+                  className="mt-0.5 text-[#7A4D5F]/75"
+                >
+                  <path
+                    d="M1 1L5 5L9 1"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </span>
             </div>
           </div>
+        )}
 
-          {/* Right 60% (Desktop) / Stacked Visual (Mobile) -> glides centered into macro push-in */}
-          <div
-            className="macro-stage-transform relative flex w-full items-center justify-center lg:w-[60%]"
-            style={{ "--macro-expand": macroExpand } as React.CSSProperties}
-          >
-            <div className="relative h-[44vh] min-h-[290px] max-h-[420px] w-full max-w-[440px] lg:h-[82vh] lg:min-h-[520px] lg:max-h-[760px] lg:max-w-none">
-              <HybridSequenceCanvas
-                asset={OPENING_HERO_ASSET}
-                progress={progress / 0.3}
-                parallaxAmount={heroParallax}
-                zoom={heroZoom}
-                panX={heroPanX}
-                panY={heroPanY}
-                featherMode="radial"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Layer 2: Full-Screen Centered Macro Crochet Sequence (24% -> 100%) */}
-        <div
-          style={{
-            opacity: seqFade,
-            filter: rackBlurPx > 0.1 ? `blur(${rackBlurPx.toFixed(2)}px)` : undefined,
-            pointerEvents: seqFade > 0.1 ? "auto" : "none",
-          }}
-          className="absolute inset-0 flex flex-col items-center justify-center px-3 sm:px-8 lg:px-14"
-        >
-          <div className="relative flex w-full max-w-[1080px] items-center justify-center">
-            <div className="aspect-video w-full max-h-[68vh]">
+        {/* 2. Shared Centered 1280x720 Stage (Mounted early so all 135 WebP frames preload invisibly during opening) */}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3 sm:px-8 lg:px-14">
+          <div className="relative aspect-video w-full max-w-[1080px] max-h-[68vh]">
+            {/* Preloaded & Scroll-Controlled Crochet Construction Sequence (hidden completely until progress >= 0.24) */}
+            <div
+              className="absolute inset-0"
+              style={{ opacity: sequenceOpacity }}
+            >
               <HybridSequenceCanvas
                 asset={PHASE2_FLOWER_SEQUENCE_ASSET}
                 progress={sequenceProgress}
-                zoom={seqZoom}
+                zoom={sequenceZoom}
                 featherMode="wide-ellipse"
-                onAvailabilityChange={setSequenceAvailable}
+              />
+            </div>
+
+            {/* Tactile Dusty-Pink Yarn Strand rising from below viewport into exact frame_0001 strand position */}
+            <div className="absolute inset-0">
+              <ScrollYarnStrand
+                drawProgress={strandDraw}
+                opacity={strandOpacity}
               />
             </div>
           </div>
         </div>
 
-        {/* Completion Message Reveal (88% -> 100%) in clean lower linen band */}
+        {/* Transition Whisper Text above the emerging yarn strand */}
+        {transitionPhraseOpacity > 0.01 && (
+          <div
+            style={{ opacity: transitionPhraseOpacity }}
+            className="pointer-events-none absolute inset-x-0 top-[9vh] z-20 flex justify-center px-6 text-center sm:top-[11vh]"
+          >
+            <p
+              style={{ fontSize: "clamp(1.45rem, 3vw, 2.2rem)" }}
+              className="font-serif italic text-[#361B28]"
+            >
+              Everything beautiful starts somewhere.
+            </p>
+          </div>
+        )}
+
+        {/* Completion Reveal Text below completed flower */}
         {completionReveal > 0.01 && (
           <div
             style={{
               opacity: completionReveal,
-              transform: `translate3d(0, ${(1 - completionReveal) * 14}px, 0)`,
+              transform: reducedMotion
+                ? undefined
+                : `translate3d(0, ${(1 - completionReveal) * 14}px, 0)`,
             }}
-            className="pointer-events-none absolute inset-x-0 bottom-7 z-20 flex flex-col items-center px-6 text-center sm:bottom-10"
+            className="pointer-events-none absolute inset-x-0 bottom-8 z-20 flex flex-col items-center px-6 text-center sm:bottom-11"
           >
-            <p className="font-serif text-[1.65rem] font-normal leading-snug tracking-[-0.01em] text-[#361B28] sm:text-[2.15rem]">
-              A little flower for my favourite person.
+            <p
+              style={{ fontSize: "clamp(1.65rem, 3.2vw, 2.3rem)" }}
+              className="font-serif font-normal leading-snug tracking-[-0.01em] text-[#361B28]"
+            >
+              Oh, look what you made.
             </p>
-            <p className="mt-1.5 max-w-md font-sans text-xs font-normal leading-relaxed tracking-[0.02em] text-[#52303F] sm:text-sm">
-              Because even on your difficult days, you deserve beautiful things.
+            <p
+              style={{ fontSize: "clamp(0.95rem, 1.3vw, 1.08rem)" }}
+              className="mt-1.5 font-sans font-normal tracking-[0.02em] text-[#52303F]"
+            >
+              A little flower, just for you.
             </p>
           </div>
+        )}
+
+        {/* Discreet accessibility shortcut to skip directly to the comforting message */}
+        {progress < 0.86 && (
+          <button
+            type="button"
+            onClick={handleSkipToMessage}
+            className="fixed bottom-5 right-5 z-30 font-sans text-[11px] tracking-[0.04em] text-[#7A4D5F]/70 underline-offset-4 transition hover:text-[#361B28] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7A4D5F] sm:bottom-7 sm:right-8"
+          >
+            Skip to message
+          </button>
         )}
       </section>
     </div>

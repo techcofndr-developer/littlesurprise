@@ -1,9 +1,9 @@
-import { Phase2FlowerExperience } from "@/components/phase2/Phase2FlowerExperience";
+import { MadeOfLoveExperience } from "@/components/story/MadeOfLoveExperience";
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen w-full bg-[#ECE8DF]">
-      <Phase2FlowerExperience />
+    <main className="min-h-screen w-full bg-[#F3EEE6]">
+      <MadeOfLoveExperience />
     </main>
   );
 }

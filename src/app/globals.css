@@ -3,12 +3,13 @@
 @theme {
   --font-serif: "Cormorant Garamond", "Palatino Linotype", Georgia, serif;
   --font-sans: "DM Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-hand: "Caveat", "Cormorant Garamond", cursive;
 }
 
 html,
 body {
-  background-color: #ECE8DF;
-  color: #361B28;
+  background-color: #F3EEE6;
+  color: #402632;
   margin: 0;
   padding: 0;
   overflow-x: clip;
@@ -16,12 +17,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Warm ivory linen backdrop seamlessly matched to studio window photography */
+/* Warm ivory studio linen backdrop matching calm window light */
 .linen-backdrop {
-  background-color: #ECE8DF;
+  background-color: #F3EEE6;
   background-image:
-    radial-gradient(ellipse 68% 58% at 74% 38%, rgba(249, 246, 239, 0.72) 0%, rgba(236, 232, 223, 0) 72%),
-    radial-gradient(ellipse 52% 52% at 15% 85%, rgba(224, 217, 204, 0.32) 0%, rgba(236, 232, 223, 0) 70%);
+    radial-gradient(ellipse 68% 58% at 74% 34%, rgba(251, 248, 243, 0.78) 0%, rgba(243, 238, 230, 0) 72%),
+    radial-gradient(ellipse 56% 52% at 16% 84%, rgba(229, 220, 206, 0.34) 0%, rgba(243, 238, 230, 0) 70%);
 }
 
 @keyframes gentlePulseLine {
@@ -40,15 +41,29 @@ body {
   animation: gentlePulseLine 2.8s ease-in-out infinite;
 }
 
-.macro-stage-transform {
-  transform: translate3d(0, calc(var(--macro-expand, 0) * -14%), 0)
-    scale(calc(1 + var(--macro-expand, 0) * 0.09));
+@keyframes softFloatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
 }
 
-@media (min-width: 1024px) {
-  .macro-stage-transform {
-    transform: translate3d(calc(var(--macro-expand, 0) * -33%), 0, 0)
-      scale(calc(1 + var(--macro-expand, 0) * 0.14));
+.gentle-float {
+  animation: softFloatSlow 3.6s ease-in-out infinite;
+}
+
+/* Subtle linen grain overlay via pure CSS SVG data URI */
+.linen-weave-subtle {
+  background-image: radial-gradient(rgba(64, 38, 50, 0.025) 0.7px, transparent 0.7px);
+  background-size: 9px 9px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hairline,
+  .gentle-float {
+    animation: none;
   }
 }
 
@@ -56,9 +71,9 @@ body {
   width: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: #ECE8DF;
+  background: #F3EEE6;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(123, 79, 97, 0.25);
+  background: rgba(185, 130, 148, 0.34);
   border-radius: 999px;
 }
