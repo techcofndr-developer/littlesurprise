@@ -69,7 +69,7 @@ export const OpeningEditorialScene: React.FC = () => {
               <HybridSequenceCanvas
                 asset={OPENING_HERO_ASSET}
                 progress={openingProgress}
-                featherEdges
+                featherMode="radial"
               />
             </div>
           </div>

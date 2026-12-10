@@ -11,7 +11,7 @@ body {
   color: #361B28;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -38,6 +38,18 @@ body {
 .scroll-hairline {
   transform-origin: top center;
   animation: gentlePulseLine 2.8s ease-in-out infinite;
+}
+
+.macro-stage-transform {
+  transform: translate3d(0, calc(var(--macro-expand, 0) * -14%), 0)
+    scale(calc(1 + var(--macro-expand, 0) * 0.09));
+}
+
+@media (min-width: 1024px) {
+  .macro-stage-transform {
+    transform: translate3d(calc(var(--macro-expand, 0) * -33%), 0, 0)
+      scale(calc(1 + var(--macro-expand, 0) * 0.14));
+  }
 }
 
 ::-webkit-scrollbar {

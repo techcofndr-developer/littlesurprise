@@ -1,0 +1,14 @@
+{
+  "sequenceId": "flower-transformation-sequence",
+  "sourceVideo": "/animations/crochet_construction.mp4",
+  "startKeyframe": "/assets/opening/yarn-hook-hero.jpg",
+  "endKeyframe": "/assets/sequences/flower/keyframe-end.jpg",
+  "framePattern": "/assets/sequences/flower/frame_{index}.webp",
+  "zeroPadding": 4,
+  "startIndex": 1,
+  "frameCount": 135,
+  "durationSeconds": 5.625,
+  "fps": 24,
+  "resolution": "1280x720",
+  "status": "ready"
+}
