@@ -1,29 +1,52 @@
 @import "tailwindcss";
 
 @theme {
-  --font-hand: "Caveat", "Segoe Script", "Bradley Hand", cursive;
   --font-serif: "Cormorant Garamond", "Palatino Linotype", Georgia, serif;
+  --font-sans: "DM Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 html,
 body {
-  background-color: #FFF5E8;
-  color: #52323E;
+  background-color: #ECE8DF;
+  color: #361B28;
   margin: 0;
   padding: 0;
   overflow-x: hidden;
-  overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Gentle hidden scrollbar so the handmade canvas remains uninterrupted */
+/* Warm ivory linen backdrop seamlessly matched to studio window photography */
+.linen-backdrop {
+  background-color: #ECE8DF;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 74% 38%, rgba(249, 246, 239, 0.72) 0%, rgba(236, 232, 223, 0) 72%),
+    radial-gradient(ellipse 52% 52% at 15% 85%, rgba(224, 217, 204, 0.32) 0%, rgba(236, 232, 223, 0) 70%);
+}
+
+@keyframes gentlePulseLine {
+  0%, 100% {
+    transform: scaleY(0.68);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 0.95;
+  }
+}
+
+.scroll-hairline {
+  transform-origin: top center;
+  animation: gentlePulseLine 2.8s ease-in-out infinite;
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #ECE8DF;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(216, 154, 168, 0.35);
+  background: rgba(123, 79, 97, 0.25);
   border-radius: 999px;
 }
